@@ -6,8 +6,12 @@ challenge, so anyone can build a signature (c~, z, h) that verifies for any
 chosen z and h.  That lets us place z coefficients and hints exactly where we
 want them and so exercise every branch of FIPS 204 Algorithm 8.
 
-Output: corner.txt (one vector per line: param tcId expected pk msg ctx sig,
-hex, "-" for empty) and corner_meta.json.
+Output: corner.json in Wycheproof mldsa_*_verify_test.json format, plus
+corner.txt (one vector per line: param tcId expected pk msg ctx sig, hex,
+"-" for empty) and corner_meta.json.  With --full the names are corner_full.*
+and the norm bound is tested at every coefficient of z (9,814 vectors).
+
+Needs: pip install numpy dilithium-py
 """
 import hashlib, json, sys
 import numpy as np
@@ -175,5 +179,11 @@ for pname, pr in P.items():
 
 name = "corner_full" if FULL else "corner"
 open(name + ".txt", "w").write("\n".join(out) + "\n"); json.dump(meta, open(name + "_meta.json", "w"))
+groups = {}
+for line in out:
+    p_, tc_, res_, pk_, m_, ctx_, sig_ = line.split(); mm = meta[f"{p_}:{tc_}"]; hh = lambda x: "" if x == "-" else x
+    g = groups.setdefault(p_, {"algorithm": f"ML-DSA-{p_}", "publicKey": pk_, "tests": []})
+    g["tests"].append({"tcId": int(tc_), "comment": mm["comment"], "flags": mm["flags"], "msg": hh(m_), "ctx": hh(ctx_), "sig": sig_, "result": res_})
+json.dump({"numberOfTests": len(out), "testGroups": list(groups.values())}, open(name + ".json", "w"))
 import collections
 print(len(out), dict(collections.Counter((m_["flags"][0], m_["result"]) for m_ in meta.values())))
